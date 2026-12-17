@@ -1,14 +1,17 @@
+/** A value, or a function returning it. Functions run on every use, so keys can rotate or differ per tenant. */
+export type Resolvable<T> = T | (() => T | Promise<T>);
+
 export interface MyCrmSimAdapterConfig {
   /** Workspace (Custom Location) API key. Env: MYCRMSIM_API_KEY. */
-  apiKey?: string;
+  apiKey?: Resolvable<string>;
   /** Workspace location id. Env: MYCRMSIM_LOCATION_ID. */
-  locationId?: string;
+  locationId?: Resolvable<string>;
   /** myCRMSIM user id sent with each message. Env: MYCRMSIM_USER_ID. */
-  userId?: string;
+  userId?: Resolvable<string>;
   /** API host, without the /api/v1/custom-location path. Env: MYCRMSIM_BASE_URL. */
   baseUrl?: string;
   /** Secret your inbound webhook sends in a custom header. Env: MYCRMSIM_WEBHOOK_SECRET. */
-  webhookSecret?: string;
+  webhookSecret?: Resolvable<string>;
   /** Header carrying the secret. Env: MYCRMSIM_WEBHOOK_HEADER. Default x-webhook-key. */
   webhookHeader?: string;
   /** Name shown as the bot. Default "myCRMSIM". */

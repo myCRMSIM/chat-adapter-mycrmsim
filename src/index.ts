@@ -17,12 +17,13 @@ import {
 import { MyCrmSimFormatConverter } from "./format.js";
 import type {
   MyCrmSimAdapterConfig,
+  Resolvable,
   MyCrmSimRawMessage,
   MyCrmSimThreadId,
   MyCrmSimWebhookEvent,
 } from "./types.js";
 
-export type { MyCrmSimAdapterConfig, MyCrmSimThreadId, MyCrmSimWebhookEvent } from "./types.js";
+export type { MyCrmSimAdapterConfig, Resolvable, MyCrmSimThreadId, MyCrmSimWebhookEvent } from "./types.js";
 export { MyCrmSimFormatConverter } from "./format.js";
 
 const DEFAULT_BASE_URL = "https://backend.mysmsgateway.app";
@@ -44,6 +45,9 @@ export class MyCrmSimError extends Error {
   }
 }
 
+const resolve = async <T>(v: Resolvable<T> | undefined): Promise<T | undefined> =>
+  typeof v === "function" ? (v as () => T | Promise<T>)() : v;
+
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 const unb64 = (s: string) => Buffer.from(s, "base64url").toString();
 
@@ -56,11 +60,13 @@ export class MyCrmSimAdapter
 
   private chat?: ChatInstance;
   private logger?: Logger;
-  private readonly apiKey: string;
-  private readonly locationId: string;
-  private readonly userId: string;
+  private readonly apiKey: Resolvable<string>;
+  private readonly locationId: Resolvable<string>;
+  private readonly userId: Resolvable<string>;
+  /** Last resolved location id, for inbound events that omit location_id. */
+  private resolvedLocationId?: string;
   private readonly baseUrl: string;
-  private readonly webhookSecret?: string;
+  private readonly webhookSecret?: Resolvable<string>;
   private readonly webhookHeader: string;
   private readonly fetchImpl: typeof fetch;
   private readonly converter = new MyCrmSimFormatConverter();
@@ -79,6 +85,7 @@ export class MyCrmSimAdapter
     this.apiKey = apiKey!;
     this.locationId = locationId!;
     this.userId = userId!;
+    if (typeof locationId === "string") this.resolvedLocationId = locationId;
     this.baseUrl = (config.baseUrl ?? env.MYCRMSIM_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.webhookSecret = config.webhookSecret ?? env.MYCRMSIM_WEBHOOK_SECRET;
     this.webhookHeader = (config.webhookHeader ?? env.MYCRMSIM_WEBHOOK_HEADER ?? "x-webhook-key").toLowerCase();
@@ -112,9 +119,11 @@ export class MyCrmSimAdapter
   // ---- inbound ----
   async handleWebhook(request: Request, options?: WebhookOptions): Promise<Response> {
     const body = await request.text();
-    if (this.webhookSecret && !this.secretMatches(request.headers.get(this.webhookHeader))) {
+    const secret = await resolve(this.webhookSecret);
+    if (secret && !this.secretMatches(request.headers.get(this.webhookHeader), secret)) {
       return new Response("Unauthorized", { status: 401 });
     }
+    this.resolvedLocationId = await resolve(this.locationId);
     let payload: unknown;
     try {
       payload = JSON.parse(body);
@@ -125,17 +134,17 @@ export class MyCrmSimAdapter
     const events = (Array.isArray(payload) ? payload : [payload]) as MyCrmSimWebhookEvent[];
     for (const event of events) {
       if (event?.type !== "MESSAGE" || !event.phone) continue; // CALL, STATUS-UPDATE, TEST ignored
-      const locationId = event.location_id ?? this.locationId;
+      const locationId = event.location_id ?? this.resolvedLocationId ?? "";
       const threadId = this.encodeThreadId({ locationId, contact: event.phone });
       this.chat?.processMessage(this, threadId, () => Promise.resolve(this.parseMessage(event)), options);
     }
     return new Response("OK", { status: 200 });
   }
 
-  private secretMatches(given: string | null): boolean {
-    if (!given || !this.webhookSecret) return false;
+  private secretMatches(given: string | null, secret: string): boolean {
+    if (!given || !secret) return false;
     const a = Buffer.from(given);
-    const b = Buffer.from(this.webhookSecret);
+    const b = Buffer.from(secret);
     return a.length === b.length && timingSafeEqual(a, b);
   }
 
@@ -149,7 +158,7 @@ export class MyCrmSimAdapter
     const isMe = raw.isMe === true;
     return new Message<MyCrmSimRawMessage>({
       id: raw.message_id ?? `in_${randomUUID()}`,
-      threadId: this.encodeThreadId({ locationId: raw.location_id ?? this.locationId, contact }),
+      threadId: this.encodeThreadId({ locationId: raw.location_id ?? this.resolvedLocationId ?? "", contact }),
       text,
       formatted: this.converter.toAst(text),
       raw,
@@ -177,7 +186,7 @@ export class MyCrmSimAdapter
     }
     await this.api("POST", "/messages", {
       location_id: locationId,
-      user_id: this.userId,
+      user_id: (await resolve(this.userId)) ?? "",
       phone: contact,
       message: text,
       message_id: messageId,
@@ -236,7 +245,7 @@ export class MyCrmSimAdapter
   /** Whether a phone number or Apple ID email can receive iMessage. */
   async checkIMessage(contact: string): Promise<unknown> {
     const key = contact.includes("@") ? "email" : "phone";
-    return this.api("POST", "/contacts/check-imessage", { location_id: this.locationId, [key]: contact });
+    return this.api("POST", "/contacts/check-imessage", { location_id: (await resolve(this.locationId)) ?? "", [key]: contact });
   }
 
   // ---- internals ----
@@ -251,7 +260,7 @@ export class MyCrmSimAdapter
   private async api(method: string, path: string, body: unknown): Promise<unknown> {
     const res = await this.fetchImpl(`${this.baseUrl}/api/v1/custom-location${path}`, {
       method,
-      headers: { "Content-Type": "application/json", "x-custom-location-key": this.apiKey },
+      headers: { "Content-Type": "application/json", "x-custom-location-key": (await resolve(this.apiKey)) ?? "" },
       body: JSON.stringify(body),
     });
     const text = await res.text();

@@ -95,3 +95,33 @@ describe("handleWebhook", () => {
     expect(m.author.isMe).toBe(true);
   });
 });
+
+describe("resolver credentials", () => {
+  it("calls function credentials on every use", async () => {
+    let n = 0;
+    const fetchMock = vi.fn(async () => new Response('{"messageId":"q"}'));
+    const a = createMyCrmSimAdapter({
+      apiKey: async () => `key${++n}`,
+      locationId: () => "locR",
+      userId: async () => "u9",
+      baseUrl: "https://api.test",
+      fetch: fetchMock as any,
+    });
+    const t = a.encodeThreadId({ locationId: "locR", contact: "+1" });
+    await a.postMessage(t, "a");
+    await a.postMessage(t, "b");
+    const calls = fetchMock.mock.calls as any[];
+    expect(calls[0][1].headers["x-custom-location-key"]).toBe("key1");
+    expect(calls[1][1].headers["x-custom-location-key"]).toBe("key2");
+    expect(JSON.parse(calls[0][1].body).user_id).toBe("u9");
+  });
+  it("resolves the webhook secret and default location on inbound", async () => {
+    const a = createMyCrmSimAdapter({ apiKey: "k", locationId: async () => "locR", userId: "u", webhookSecret: async () => "sec" });
+    const processMessage = vi.fn();
+    await a.initialize({ processMessage, getLogger: () => console } as any);
+    const bad = await a.handleWebhook(new Request("https://x", { method: "POST", body: "[]", headers: { "x-webhook-key": "no" } }));
+    expect(bad.status).toBe(401);
+    await a.handleWebhook(new Request("https://x", { method: "POST", body: JSON.stringify([{ type: "MESSAGE", phone: "+1", message: "hi" }]), headers: { "x-webhook-key": "sec" } }));
+    expect(a.decodeThreadId(processMessage.mock.calls[0]![1]).locationId).toBe("locR");
+  });
+});

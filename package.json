@@ -1,6 +1,6 @@
 {
   "name": "chat-adapter-mycrmsim",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Chat SDK adapter for myCRMSIM: send and receive iMessage, SMS, WhatsApp and RCS.",
   "type": "module",
   "main": "./dist/index.js",

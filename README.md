@@ -46,6 +46,16 @@ export const POST = (req: Request) => bot.webhooks.mycrmsim(req);
 | `webhookSecret` | `MYCRMSIM_WEBHOOK_SECRET` | Value of the webhook header; requests without it get 401 |
 | `webhookHeader` | `MYCRMSIM_WEBHOOK_HEADER` | Header name, default `x-webhook-key` |
 
+`apiKey`, `locationId`, `userId` and `webhookSecret` also accept a function (sync or async) that is called on every use, so keys can rotate or differ per tenant:
+
+```ts
+createMyCrmSimAdapter({
+  apiKey: async () => await vault.get("mycrmsim-key"),
+  locationId: () => currentTenant().locationId,
+  userId: "5",
+});
+```
+
 Thread ids look like `mycrmsim:<location>:<contact>` (base64url segments). A contact is a phone number or, for iMessage, an Apple ID email.
 
 ## Features
