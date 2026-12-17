@@ -257,7 +257,11 @@ export class MyCrmSimAdapter
     const text = await res.text();
     let json: any;
     try { json = text ? JSON.parse(text) : {}; } catch { json = { raw: text }; }
-    if (!res.ok) {
+    // The send service answers HTTP 200 even when it rejects a request
+    // ({"message":"Missing required fields: phone"}), and confirms a queued send
+    // with a messageId. So a send without a messageId is a failure.
+    const rejected = path === "/messages" && method === "POST" && !json?.messageId;
+    if (!res.ok || json?.error || json?.success === false || rejected) {
       const detail = json?.error ?? json?.message ?? text ?? res.statusText;
       this.logger?.error?.(`myCRMSIM ${method} ${path} failed (${res.status}): ${detail}`);
       throw new MyCrmSimError(`myCRMSIM ${res.status}: ${detail}`, res.status);

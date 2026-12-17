@@ -28,7 +28,7 @@ describe("config", () => {
 
 describe("postMessage", () => {
   it("sends with the key header and our own message_id", async () => {
-    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    const fetchMock = vi.fn(async () => new Response('{"message":"Event sent to SQS successfully","messageId":"q1"}', { status: 200 }));
     const a = adapterWith(fetchMock);
     const threadId = a.encodeThreadId({ locationId: "loc1", contact: "+15550001" });
     const res = await a.postMessage(threadId, "hello");
@@ -42,6 +42,13 @@ describe("postMessage", () => {
   it("surfaces API errors", async () => {
     const a = adapterWith(async () => new Response(JSON.stringify({ error: "no mac" }), { status: 400 }));
     await expect(a.postMessage(a.encodeThreadId({ locationId: "loc1", contact: "+1" }), "x")).rejects.toThrow(/400: no mac/);
+  });
+});
+
+describe("200-status rejections", () => {
+  it("treats a send answered 200 without a messageId as a failure", async () => {
+    const a = adapterWith(async () => new Response('{"message":"Missing required fields: phone"}', { status: 200 }));
+    await expect(a.postMessage(a.encodeThreadId({ locationId: "loc1", contact: "+1" }), "x")).rejects.toThrow(/Missing required fields/);
   });
 });
 
