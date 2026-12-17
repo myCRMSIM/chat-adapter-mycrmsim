@@ -1,0 +1,48 @@
+{
+  "name": "chat-adapter-mycrmsim",
+  "version": "0.1.0",
+  "description": "Chat SDK adapter for myCRMSIM: send and receive iMessage, SMS, WhatsApp and RCS.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "chat-sdk",
+    "chat-adapter",
+    "mycrmsim",
+    "imessage",
+    "sms",
+    "whatsapp",
+    "rcs"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "chat": "^4.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@chat-adapter/shared": "^4.49.0",
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^26.6.12",
+    "chat": "^4.49.0",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
