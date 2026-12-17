@@ -42,7 +42,7 @@ export const POST = (req: Request) => bot.webhooks.mycrmsim(req);
 | `apiKey` | `MYCRMSIM_API_KEY` | Workspace API key (required) |
 | `locationId` | `MYCRMSIM_LOCATION_ID` | Workspace location id (required) |
 | `userId` | `MYCRMSIM_USER_ID` | Your myCRMSIM user id (required) |
-| `baseUrl` | `MYCRMSIM_BASE_URL` | API host |
+| `baseUrl` | `MYCRMSIM_BASE_URL` | API host, default `https://backend.mysmsgateway.app` |
 | `webhookSecret` | `MYCRMSIM_WEBHOOK_SECRET` | Value of the webhook header; requests without it get 401 |
 | `webhookHeader` | `MYCRMSIM_WEBHOOK_HEADER` | Header name, default `x-webhook-key` |
 

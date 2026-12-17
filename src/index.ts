@@ -25,7 +25,7 @@ import type {
 export type { MyCrmSimAdapterConfig, MyCrmSimThreadId, MyCrmSimWebhookEvent } from "./types.js";
 export { MyCrmSimFormatConverter } from "./format.js";
 
-const DEFAULT_BASE_URL = "https://d1yeguxcjnjxm8.cloudfront.net";
+const DEFAULT_BASE_URL = "https://backend.mysmsgateway.app";
 
 /** Tapbacks the API accepts, keyed by the Chat SDK emoji name. */
 const REACTIONS: Record<string, string> = {
