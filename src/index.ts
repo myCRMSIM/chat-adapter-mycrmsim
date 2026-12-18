@@ -134,7 +134,9 @@ export class MyCrmSimAdapter
     const events = (Array.isArray(payload) ? payload : [payload]) as MyCrmSimWebhookEvent[];
     for (const event of events) {
       if (event?.type !== "MESSAGE" || !event.phone) continue; // CALL, STATUS-UPDATE, TEST ignored
-      const locationId = event.location_id ?? this.resolvedLocationId ?? "";
+      // The configured location is the one sends use; the event's location_id can be a
+      // different workspace identifier, and using it makes the reply fail the key check.
+      const locationId = this.resolvedLocationId ?? event.location_id ?? "";
       const threadId = this.encodeThreadId({ locationId, contact: event.phone });
       this.chat?.processMessage(this, threadId, () => Promise.resolve(this.parseMessage(event)), options);
     }
@@ -158,7 +160,7 @@ export class MyCrmSimAdapter
     const isMe = raw.isMe === true;
     return new Message<MyCrmSimRawMessage>({
       id: raw.message_id ?? `in_${randomUUID()}`,
-      threadId: this.encodeThreadId({ locationId: raw.location_id ?? this.resolvedLocationId ?? "", contact }),
+      threadId: this.encodeThreadId({ locationId: this.resolvedLocationId ?? raw.location_id ?? "", contact }),
       text,
       formatted: this.converter.toAst(text),
       raw,

@@ -78,7 +78,7 @@ describe("handleWebhook", () => {
     await a.initialize({ processMessage, getLogger: () => console } as any);
     const res = await a.handleWebhook(
       req([
-        { type: "MESSAGE", phone: "+15550001", message: "hi", message_id: "in1", location_id: "loc1" },
+        { type: "MESSAGE", phone: "+15550001", message: "hi", message_id: "in1", location_id: "eventloc" },
         { type: "STATUS-UPDATE", message_id: "x", status: "delivered" },
         { type: "TEST" },
       ], "s3cret"),
@@ -89,6 +89,8 @@ describe("handleWebhook", () => {
     expect(msg.text).toBe("hi");
     expect(msg.author.isMe).toBe(false);
     expect(a.decodeThreadId(msg.threadId).contact).toBe("+15550001");
+    expect(a.decodeThreadId(msg.threadId).locationId).toBe("loc1");
+    expect(a.decodeThreadId(processMessage.mock.calls[0]![1]).locationId).toBe("loc1");
   });
   it("marks messages sent from the phone as ours", () => {
     const m = createMyCrmSimAdapter(cfg).parseMessage({ type: "MESSAGE", phone: "+1", message: "yo", isMe: true });
